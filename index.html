@@ -212,7 +212,7 @@ label{font-size:14px;color:var(--mute);display:grid;gap:6px}
 
 <script>
 {
-const VERSION='5';
+const VERSION='6';
 const FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
 const OPEN='#e0442a',CLOSED='#1f9a57';
 const $=s=>document.querySelector(s);
@@ -576,19 +576,22 @@ function infoParts(p){return[p.type?['Type : ',p.type,'#333']:null,['État : ',s
 /* PDF */
 async function toPage(c,land){const b=await canvasBlob(c,.86);const r={jpg:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height,pw:land?841.89:595.28,ph:land?595.28:841.89};c.width=c.height=0;return r}
 function makePdf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const add=v=>{const b=typeof v==='string'?enc.encode(v):v;parts.push(b);len+=b.length};
-  const obj=(id,body)=>{offs[id]=len;add(id+' 0 obj\n'+body+'\nendobj\n')};
-  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>');
-  pages.forEach((p,i)=>{const pid=3+3*i;obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+p.pw+' '+p.ph+'] /Resources << /XObject << /Im0 '+(pid+2)+' 0 R >> >> /Contents '+(pid+1)+' 0 R >>');
-    const cs='q '+p.pw+' 0 0 '+p.ph+' 0 0 cm /Im0 Do Q';obj(pid+1,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+  const obj=(id,body)=>{offs[id]=len;add(id+' 0 obj\n'+body+'\nendobj\n')};const n=pages.length,fid=3+3*n;
+  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+n+' /Kids ['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>');
+  pages.forEach((p,i)=>{const pid=3+3*i;obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+p.pw+' '+p.ph+'] /Resources << /XObject << /Im0 '+(pid+2)+' 0 R >> /Font << /F1 '+fid+' 0 R >> >> /Contents '+(pid+1)+' 0 R >>');
+    let cs='q '+p.pw+' 0 0 '+p.ph+' 0 0 cm /Im0 Do Q';
+    if(i>0){const s=(i+1)+' / '+n,w=s.replace(/ /g,'').length*5+5;cs+=' BT /F1 9 Tf 0.4 0.4 0.4 rg '+(p.pw/2-w/2).toFixed(1)+' 42 Td ('+s+') Tj ET'}
+    obj(pid+1,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
     offs[pid+2]=len;add((pid+2)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpg.length+' >>\nstream\n');add(p.jpg);add('\nendstream\nendobj\n')});
-  const total=3+3*pages.length,xo=len;let xr='xref\n0 '+total+'\n0000000000 65535 f \n';for(let i=1;i<total;i++)xr+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  obj(fid,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const total=fid+1,xo=len;let xr='xref\n0 '+total+'\n0000000000 65535 f \n';for(let i=1;i<total;i++)xr+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
   add(xr+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF\n');return new Blob(parts,{type:'application/pdf'})}
 async function buildPdf(list,o,logos,dateStr,pr){
   const pages=[];const cs=coverSize();let c=mk(cs.PW,cs.PH),x=c.getContext('2d');drawCover(x,o,list,logos,dateStr);pages.push(await toPage(c,cs.land));
-  const PW=1240,PH=1754,m=60,gap=30,gw=(PW-2*m-gap)/2,ih=Math.round(gw*.75);let y=0,pn=1;c=null;
+  const PW=1240,PH=1754,m=60,gap=30,gw=(PW-2*m-gap)/2,ih=Math.round(gw*.75),HT=92,BOT=PH-150;let y=0,pn=1;c=null;
   const newPage=async()=>{if(c)pages.push(await toPage(c,false));c=mk(PW,PH);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pn++;
-    x.fillStyle='#666';x.font='22px '+FONT;x.textAlign='left';x.fillText(wrap(x,o.title,PW-2*m-160,1)[0]||'',m,m+8);x.textAlign='right';x.fillText('Page '+pn,PW-m,m+8);
-    x.strokeStyle='#dcdcd5';x.lineWidth=2;x.beginPath();x.moveTo(m,m+26);x.lineTo(PW-m,m+26);x.stroke();y=m+66};
+    x.fillStyle='#666';x.font='22px '+FONT;x.textAlign='left';x.fillText(wrap(x,o.title,PW-2*m-220,1)[0]||'',m,HT);x.textAlign='right';x.fillText(dateStr,PW-m,HT);
+    x.strokeStyle='#dcdcd5';x.lineWidth=2;x.beginPath();x.moveTo(m,HT+18);x.lineTo(PW-m,HT+18);x.stroke();y=HT+58};
   await newPage();
   const ZW=420,ZH=315,RX=m+ZW+30,RW=PW-m-RX;
   const suite=async p=>{await newPage();x.font='600 22px '+FONT;x.fillStyle='#666';x.textAlign='left';x.fillText('Point '+p.n+' (suite)',m,y);y+=40};
@@ -596,9 +599,13 @@ async function buildPdf(list,o,logos,dateStr,pr){
     const capOf=en=>{x.font='21px '+FONT;return en.comment?wrap(x,en.comment,PW-2*m,5):[]};
     const firstNeed=ens.length?36+capOf(ens[0]).length*28+(ens[0].photos.length?ih:0):0;
     const ng=newGroup(o,list,k);
-    if(y+(ng?96:0)+ZH+30+firstNeed>PH-m)await newPage();
+    if(ng){const gp=list.filter(q=>groupOf(q)===groupOf(p)),mapH=Math.min(470,Math.round((PW-2*m)*planImg.naturalHeight/planImg.naturalWidth));if(y+96+mapH+30>BOT)await newPage();}
+    else if(y+ZH+30+firstNeed>BOT)await newPage();
     if(ng){const g=groupOf(p),n=groupCount(list,g);if(k>0)y+=10;x.textAlign='left';x.fillStyle='#111';x.font='700 40px '+FONT;x.fillText(groupTitle(g),m,y+40);const tw=x.measureText(groupTitle(g)).width;
-      x.font='24px '+FONT;x.fillStyle='#777';x.fillText('  ·  '+n+' point'+(n>1?'s':''),m+tw,y+40);x.fillStyle='#111';x.fillRect(m,y+58,PW-2*m,4);y+=92}
+      x.font='24px '+FONT;x.fillStyle='#777';x.fillText('  ·  '+n+' point'+(n>1?'s':''),m+tw,y+40);x.fillStyle='#111';x.fillRect(m,y+58,PW-2*m,4);y+=92;
+      const gp=list.filter(q=>groupOf(q)===g),W=planImg.naturalWidth,H=planImg.naturalHeight,sc=Math.min((PW-2*m)/W,470/H),ox=m+(PW-2*m-W*sc)/2;
+      x.drawImage(planImg,ox,y,W*sc,H*sc);x.strokeStyle='#cfcfc8';x.lineWidth=2;x.strokeRect(ox,y,W*sc,H*sc);for(const q of gp)pin(x,ox+q.x*W*sc,y+q.y*H*sc,q.n,17,stColor(q));y+=H*sc+36;
+      if(y+ZH+30+firstNeed>BOT)await newPage()}
     x.drawImage(zoomCanvas(p,list,ZW,ZH),m,y);
     pin(x,RX+26,y+26,p.n,26,stColor(p));x.fillStyle='#111';x.font='700 30px '+FONT;x.textAlign='left';const nl=wrap(x,p.name||'Sans nom',RW-70,3);nl.forEach((l,i)=>x.fillText(l,RX+70,y+37+i*38));
     let iy=y+Math.max(1,nl.length)*38+40;
@@ -606,10 +613,10 @@ async function buildPdf(list,o,logos,dateStr,pr){
     y+=ZH+34;
     if(!ens.length){x.font='22px '+FONT;x.fillStyle='#888';x.fillText('Aucune photo',m,y+10);y+=40}
     for(const en of ens){const cl=capOf(en),capH=34+cl.length*28+10;
-      if(y+capH+(en.photos.length?ih:0)>PH-m)await suite(p);
+      if(y+capH+(en.photos.length?ih:0)>BOT)await suite(p);
       x.textAlign='left';x.font='700 23px '+FONT;x.fillStyle='#222';x.fillText((en.date?'Le '+fr(en.date):'Sans date')+(en.photos.length>1?'  ·  '+en.photos.length+' photos':''),m,y+22);
       x.font='21px '+FONT;x.fillStyle='#444';cl.forEach((l,i)=>x.fillText(l,m,y+52+i*28));y+=capH;
-      for(let i=0;i<en.photos.length;i+=2){if(y+ih>PH-m)await suite(p);
+      for(let i=0;i<en.photos.length;i+=2){if(y+ih>BOT)await suite(p);
         for(let j=0;j<2;j++){const b=en.photos[i+j];if(!b)continue;const im=await loadImg(b);contain(x,im,m+j*(gw+gap),y,gw,ih)}
         y+=ih+14}
       y+=16}
@@ -652,7 +659,8 @@ async function buildDocx(list,o,client,dateStr,pr){
     const zc=zoomCanvas(p,list,700,525);const zb=await canvasBlob(zc,.88);zc.width=zc.height=0;
     const right=P(R(String(p.n)+'   ',{b:true,sz:14,color:stColor(p)})+R(p.name||'Sans nom',{b:true,sz:14}),{after:120})+infoParts(p).map(([a,b,col])=>P(R(a,{sz:10,color:'#777777'})+R(b,{b:true,sz:10,color:col}),{after:60})).join('');
     const ng=newGroup(o,list,k);
-    if(ng){const g=groupOf(p),n=groupCount(list,g);body+=P(R(groupTitle(g),{b:true,sz:18})+R('   ·  '+n+' point'+(n>1?'s':''),{sz:11,color:'#777777'}),{keep:true,pb:k===0,before:k===0?0:480,after:120})}
+    if(ng){const g=groupOf(p),n=groupCount(list,g);body+=P(R(groupTitle(g),{b:true,sz:18})+R('   ·  '+n+' point'+(n>1?'s':''),{sz:11,color:'#777777'}),{keep:true,pb:k===0,before:k===0?0:480,after:120});
+      const gc=planWithPins(list.filter(q=>groupOf(q)===g),1800);const[gw2,gh2]=fit(gc.width,gc.height,17,11);const gb=await canvasBlob(gc,.88);gc.width=gc.height=0;body+=P(IMG(await addMedia(gb,'jpeg'),gw2,gh2),{align:'center',after:200})}
     else if(k===0)body+=P('',{pb:true,after:0});else body+=P('',{before:240,after:0});
     body+=TBL([4100,5538],[[P(IMG(await addMedia(zb,'jpeg'),7,5.25),{after:0}),right]]);
     if(!ens.length)body+=P(R('Aucune photo',{sz:9,color:'#888888'}),{before:120});
@@ -663,12 +671,14 @@ async function buildDocx(list,o,client,dateStr,pr){
     pr.set(.2+.7*(k+1)/list.length,'Point '+(k+1)+' sur '+list.length)}
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
   const XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const doc=XH+'<w:document '+NS+'><w:body>'+body+'<w:sectPr><w:headerReference w:type="default" r:id="rIdHdr"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>';
-  const hdr=XH+'<w:hdr '+NS+'>'+P(R(o.title||'Rapport',{sz:9,color:'#666666'})+R('   ·   Émis le '+dateStr,{sz:9,color:'#999999'}),{after:0})+'</w:hdr>';
-  const rels=XH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>'+media.map(m=>'<Relationship Id="'+m.rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="'+m.name.slice(5)+'"/>').join('')+'</Relationships>';
-  const ct=XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>';
+  const doc=XH+'<w:document '+NS+'><w:body>'+body+'<w:sectPr><w:headerReference w:type="default" r:id="rIdHdr"/><w:footerReference w:type="default" r:id="rIdFtr"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" w:left="1134" w:header="851" w:footer="851" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>';
+  const hdr=XH+'<w:hdr '+NS+'><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9638"/></w:tabs><w:spacing w:after="0"/></w:pPr>'+R(o.title||'Rapport',{sz:9,color:'#666666'})+'<w:r><w:tab/></w:r>'+R(dateStr,{sz:9,color:'#666666'})+'</w:p></w:hdr>';
+  const fld=f=>'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> '+f+' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'+R('1',{sz:9,color:'#666666'})+'<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  const ftr=XH+'<w:ftr '+NS+'>'+P(fld('PAGE')+R(' / ',{sz:9,color:'#666666'})+fld('NUMPAGES'),{align:'center',after:0})+'</w:ftr>';
+  const rels=XH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+media.map(m=>'<Relationship Id="'+m.rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="'+m.name.slice(5)+'"/>').join('')+'</Relationships>';
+  const ct=XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
   const root=XH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-  return zip([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:root},{name:'word/document.xml',data:doc},{name:'word/_rels/document.xml.rels',data:rels},{name:'word/header1.xml',data:hdr},...media.map(m=>({name:m.name,data:m.data}))])}
+  return zip([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:root},{name:'word/document.xml',data:doc},{name:'word/_rels/document.xml.rels',data:rels},{name:'word/header1.xml',data:hdr},{name:'word/footer1.xml',data:ftr},...media.map(m=>({name:m.name,data:m.data}))])}
 
 /* ---------- Exporter ---------- */
 async function loadLogos(client){const L={};try{if(client&&client.logoL)L.L=await loadImg(client.logoL);if(client&&client.logoR)L.R=await loadImg(client.logoR)}catch(e){}return L}
@@ -679,7 +689,7 @@ async function exportFlow(){await closeSheet(true);setMode(null);if(!pts.length)
   const chosen=new Set(Array.isArray(e.types)?e.types:[...allTypes,'']);for(const t of allTypes)if(Array.isArray(e.types)&&!e.known?.includes(t))chosen.add(t);
   const stIds=STATUSES.map(s=>s.id);const stSel=new Set(Array.isArray(e.statuses)?e.statuses:(e.closed===false?stIds.filter(i=>i!=='closed'):stIds));for(const i of stIds)if(Array.isArray(e.statuses)&&!(e.stKnown||[]).includes(i))stSel.add(i);
   const filtered=()=>pts.filter(p=>chosen.has(p.type||'')&&stSel.has(stObj(p).id));
-  const dateStr=fr(isoD(new Date()));
+  o.date=isoD(new Date());let dateStr=fr(o.date);
   const res=await modal((box,done)=>{
     box.append(h('h2',{text:'Exporter le rapport'}));
     const seg=h('div',{class:'seg'});const drawSeg=()=>seg.replaceChildren(...[['pdf','PDF'],['docx','Word']].map(([v,l])=>h('button',{class:o.fmt===v?'on':'',text:l,onclick:()=>{o.fmt=v;drawSeg()}})));drawSeg();
@@ -696,6 +706,7 @@ async function exportFlow(){await closeSheet(true);setMode(null);if(!pts.length)
     box.append(h('label',null,'Client (logos de la couverture)',cs));
     box.append(h('label',null,'Titre du rapport',h('input',{type:'text',value:o.title,oninput:ev=>{o.title=ev.target.value;schedule()}})));
     box.append(h('label',null,'Auteur',h('input',{type:'text',value:o.author,placeholder:'Votre nom',oninput:ev=>{o.author=ev.target.value;schedule()}})));
+    box.append(h('label',null,'Date d’émission du rapport',h('input',{type:'date',value:o.date,onchange:ev=>{o.date=ev.target.value||isoD(new Date());dateStr=fr(o.date);schedule()}})));
     const prev=h('canvas',{class:'prev'});box.append(h('div',null,h('div',{class:'lbl',text:'Aperçu de la couverture',style:'margin-bottom:6px'}),prev));
     let pvT=null;async function schedule(){clearTimeout(pvT);pvT=setTimeout(async()=>{const {PW,PH}=coverSize(),k=520/PW;prev.width=Math.round(PW*k);prev.height=Math.round(PH*k);const x=prev.getContext('2d');x.setTransform(k,0,0,k,0,0);drawCover(x,o,filtered(),await loadLogos(clients.find(c=>c.id===o.clientId)),dateStr)},150)}
     const expB=h('button',{class:'btn pri',text:'Exporter',onclick:()=>done('go')});
@@ -706,7 +717,7 @@ async function exportFlow(){await closeSheet(true);setMode(null);if(!pts.length)
   const tOrder=[...cur.types,...allTypes.filter(x=>!cur.types.includes(x)),''];const ti=p=>{const i=tOrder.indexOf(p.type||'');return i<0?tOrder.length:i};
   const list=filtered().sort((a,b)=>o.group==='type'?(ti(a)-ti(b))||(a.n-b.n):a.n-b.n);const client=clients.find(c=>c.id===o.clientId)||null;
   const pr=progress(o.fmt==='pdf'?'Création du PDF':'Création du document Word');
-  try{const name=safeName((o.title||cur.name)+' '+isoD(new Date()))+'.'+o.fmt;
+  try{const name=safeName((o.title||cur.name)+' '+o.date)+'.'+o.fmt;
     const blob=o.fmt==='pdf'?await buildPdf(list,o,await loadLogos(client),dateStr,pr):await buildDocx(list,o,client,dateStr,pr);
     pr.close();await deliver(name,blob)}
   catch(err){console.error(err);pr.close();toast('Impossible de créer le rapport',4000)}}
