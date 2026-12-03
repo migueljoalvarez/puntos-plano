@@ -212,7 +212,7 @@ label{font-size:14px;color:var(--mute);display:grid;gap:6px}
 
 <script>
 {
-const VERSION='6';
+const VERSION='7';
 const FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
 const OPEN='#e0442a',CLOSED='#1f9a57';
 const $=s=>document.querySelector(s);
@@ -589,40 +589,45 @@ function makePdf(pages){const enc=new TextEncoder(),parts=[],offs=[];let len=0;c
 async function buildPdf(list,o,logos,dateStr,pr){
   const pages=[];const cs=coverSize();let c=mk(cs.PW,cs.PH),x=c.getContext('2d');drawCover(x,o,list,logos,dateStr);pages.push(await toPage(c,cs.land));
   const PW=1240,PH=1754,m=60,gap=30,gw=(PW-2*m-gap)/2,ih=Math.round(gw*.75),HT=92,BOT=PH-150;let y=0,pn=1;c=null;
-  const newPage=async()=>{if(c)pages.push(await toPage(c,false));c=mk(PW,PH);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pn++;
+  const newPage=async()=>{if(c&&y>HT+58)pages.push(await toPage(c,false));else if(c)c.width=c.height=0;c=mk(PW,PH);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pn++;
     x.fillStyle='#666';x.font='22px '+FONT;x.textAlign='left';x.fillText(wrap(x,o.title,PW-2*m-220,1)[0]||'',m,HT);x.textAlign='right';x.fillText(dateStr,PW-m,HT);
     x.strokeStyle='#dcdcd5';x.lineWidth=2;x.beginPath();x.moveTo(m,HT+18);x.lineTo(PW-m,HT+18);x.stroke();y=HT+58};
   await newPage();
   const ZW=420,ZH=315,RX=m+ZW+30,RW=PW-m-RX;
+  const TOP=HT+58,avail=BOT-TOP;
   const suite=async p=>{await newPage();x.font='600 22px '+FONT;x.fillStyle='#666';x.textAlign='left';x.fillText('Point '+p.n+' (suite)',m,y);y+=40};
+  const capOf=en=>{x.font='21px '+FONT;return en.comment?wrap(x,en.comment,PW-2*m,5):[]};
+  const entH=en=>34+capOf(en).length*28+10+Math.ceil(en.photos.length/2)*(ih+14)+16;
+  const sectionPage=async(g,gp)=>{if(c&&y>TOP)pages.push(await toPage(c,false));else if(c)c.width=c.height=0;c=null;y=0;
+    const cs=coverSize(),SW=cs.PW,SH=cs.PH,S=mk(SW,SH),sx=S.getContext('2d');sx.fillStyle='#fff';sx.fillRect(0,0,SW,SH);
+    sx.fillStyle='#666';sx.font='22px '+FONT;sx.textAlign='left';sx.fillText(wrap(sx,o.title,SW-2*m-220,1)[0]||'',m,HT);sx.textAlign='right';sx.fillText(dateStr,SW-m,HT);
+    sx.strokeStyle='#dcdcd5';sx.lineWidth=2;sx.beginPath();sx.moveTo(m,HT+18);sx.lineTo(SW-m,HT+18);sx.stroke();
+    sx.textAlign='center';sx.fillStyle='#111';sx.font='700 56px '+FONT;sx.fillText(groupTitle(g),SW/2,HT+130);
+    sx.font='26px '+FONT;sx.fillStyle='#666';sx.fillText(gp.length+' point'+(gp.length>1?'s':'')+' : '+gp.map(q=>q.n).join(', '),SW/2,HT+180);
+    const top=HT+230,bot=SH-210,aw=SW-2*m,ah=bot-top,W=planImg.naturalWidth,H=planImg.naturalHeight,sc=Math.min(aw/W,ah/H),ox=m+(aw-W*sc)/2,oy=top+(ah-H*sc)/2;
+    sx.drawImage(planImg,ox,oy,W*sc,H*sc);sx.strokeStyle='#cfcfc8';sx.lineWidth=2;sx.strokeRect(ox,oy,W*sc,H*sc);for(const q of gp)pin(sx,ox+q.x*W*sc,oy+q.y*H*sc,q.n,20,stColor(q));
+    legend(sx,SW/2,bot+50,24,gp);pages.push(await toPage(S,cs.land));await newPage()};
   for(let k=0;k<list.length;k++){const p=list[k];const ens=entriesNewest(p).filter(e=>e.photos.length||e.comment);
-    const capOf=en=>{x.font='21px '+FONT;return en.comment?wrap(x,en.comment,PW-2*m,5):[]};
-    const firstNeed=ens.length?36+capOf(ens[0]).length*28+(ens[0].photos.length?ih:0):0;
-    const ng=newGroup(o,list,k);
-    if(ng){const gp=list.filter(q=>groupOf(q)===groupOf(p)),mapH=Math.min(470,Math.round((PW-2*m)*planImg.naturalHeight/planImg.naturalWidth));if(y+96+mapH+30>BOT)await newPage();}
-    else if(y+ZH+30+firstNeed>BOT)await newPage();
-    if(ng){const g=groupOf(p),n=groupCount(list,g);if(k>0)y+=10;x.textAlign='left';x.fillStyle='#111';x.font='700 40px '+FONT;x.fillText(groupTitle(g),m,y+40);const tw=x.measureText(groupTitle(g)).width;
-      x.font='24px '+FONT;x.fillStyle='#777';x.fillText('  ·  '+n+' point'+(n>1?'s':''),m+tw,y+40);x.fillStyle='#111';x.fillRect(m,y+58,PW-2*m,4);y+=92;
-      const gp=list.filter(q=>groupOf(q)===g),W=planImg.naturalWidth,H=planImg.naturalHeight,sc=Math.min((PW-2*m)/W,470/H),ox=m+(PW-2*m-W*sc)/2;
-      x.drawImage(planImg,ox,y,W*sc,H*sc);x.strokeStyle='#cfcfc8';x.lineWidth=2;x.strokeRect(ox,y,W*sc,H*sc);for(const q of gp)pin(x,ox+q.x*W*sc,y+q.y*H*sc,q.n,17,stColor(q));y+=H*sc+36;
-      if(y+ZH+30+firstNeed>BOT)await newPage()}
+    if(newGroup(o,list,k)){const g=groupOf(p);await sectionPage(g,list.filter(q=>groupOf(q)===g))}
+    const need=ZH+34+(ens.length?ens.reduce((s,en)=>s+entH(en),0):40);
+    if(y+need>BOT&&y>TOP)await newPage();
     x.drawImage(zoomCanvas(p,list,ZW,ZH),m,y);
     pin(x,RX+26,y+26,p.n,26,stColor(p));x.fillStyle='#111';x.font='700 30px '+FONT;x.textAlign='left';const nl=wrap(x,p.name||'Sans nom',RW-70,3);nl.forEach((l,i)=>x.fillText(l,RX+70,y+37+i*38));
     let iy=y+Math.max(1,nl.length)*38+40;
     for(const [a,b,col] of infoParts(p)){x.font='24px '+FONT;x.fillStyle='#777';x.fillText(a,RX+70,iy);const aw=x.measureText(a).width;x.font='600 24px '+FONT;x.fillStyle=col;x.fillText(b,RX+70+aw,iy);iy+=36}
     y+=ZH+34;
     if(!ens.length){x.font='22px '+FONT;x.fillStyle='#888';x.fillText('Aucune photo',m,y+10);y+=40}
-    for(const en of ens){const cl=capOf(en),capH=34+cl.length*28+10;
-      if(y+capH+(en.photos.length?ih:0)>BOT)await suite(p);
+    for(const en of ens){const cl=capOf(en),capH=34+cl.length*28+10,eh=entH(en);
+      if(y+eh>BOT&&(eh<=avail-40||y+capH+(en.photos.length?ih:0)>BOT))await suite(p);
       x.textAlign='left';x.font='700 23px '+FONT;x.fillStyle='#222';x.fillText((en.date?'Le '+fr(en.date):'Sans date')+(en.photos.length>1?'  ·  '+en.photos.length+' photos':''),m,y+22);
       x.font='21px '+FONT;x.fillStyle='#444';cl.forEach((l,i)=>x.fillText(l,m,y+52+i*28));y+=capH;
       for(let i=0;i<en.photos.length;i+=2){if(y+ih>BOT)await suite(p);
         for(let j=0;j<2;j++){const b=en.photos[i+j];if(!b)continue;const im=await loadImg(b);contain(x,im,m+j*(gw+gap),y,gw,ih)}
         y+=ih+14}
       y+=16}
-    if(k<list.length-1&&!newGroup(o,list,k+1)){y+=6;x.strokeStyle='#e2e2dc';x.lineWidth=2;x.beginPath();x.moveTo(m,y);x.lineTo(PW-m,y);x.stroke();y+=34}
+    if(k<list.length-1&&!newGroup(o,list,k+1)&&y+40<BOT){y+=6;x.strokeStyle='#e2e2dc';x.lineWidth=2;x.beginPath();x.moveTo(m,y);x.lineTo(PW-m,y);x.stroke();y+=34}
     pr.set(.1+.8*(k+1)/list.length,'Point '+(k+1)+' sur '+list.length)}
-  pages.push(await toPage(c,false));return makePdf(pages)}
+  if(c&&y>HT+58)pages.push(await toPage(c,false));return makePdf(pages)}
 
 /* Word (.docx) */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -659,15 +664,17 @@ async function buildDocx(list,o,client,dateStr,pr){
     const zc=zoomCanvas(p,list,700,525);const zb=await canvasBlob(zc,.88);zc.width=zc.height=0;
     const right=P(R(String(p.n)+'   ',{b:true,sz:14,color:stColor(p)})+R(p.name||'Sans nom',{b:true,sz:14}),{after:120})+infoParts(p).map(([a,b,col])=>P(R(a,{sz:10,color:'#777777'})+R(b,{b:true,sz:10,color:col}),{after:60})).join('');
     const ng=newGroup(o,list,k);
-    if(ng){const g=groupOf(p),n=groupCount(list,g);body+=P(R(groupTitle(g),{b:true,sz:18})+R('   ·  '+n+' point'+(n>1?'s':''),{sz:11,color:'#777777'}),{keep:true,pb:k===0,before:k===0?0:480,after:120});
-      const gc=planWithPins(list.filter(q=>groupOf(q)===g),1800);const[gw2,gh2]=fit(gc.width,gc.height,17,11);const gb=await canvasBlob(gc,.88);gc.width=gc.height=0;body+=P(IMG(await addMedia(gb,'jpeg'),gw2,gh2),{align:'center',after:200})}
-    else if(k===0)body+=P('',{pb:true,after:0});else body+=P('',{before:240,after:0});
-    body+=TBL([4100,5538],[[P(IMG(await addMedia(zb,'jpeg'),7,5.25),{after:0}),right]]);
-    if(!ens.length)body+=P(R('Aucune photo',{sz:9,color:'#888888'}),{before:120});
+    if(ng){const g=groupOf(p),gp=list.filter(q=>groupOf(q)===g);body+=P(R(groupTitle(g),{b:true,sz:26}),{pb:true,align:'center',before:600,after:120})+P(R(gp.length+' point'+(gp.length>1?'s':'')+' : '+gp.map(q=>q.n).join(', '),{sz:12,color:'#666666'}),{align:'center',after:360});
+      const gc=planWithPins(gp,2000);const[gw2,gh2]=fit(gc.width,gc.height,17,17);const gb=await canvasBlob(gc,.88);gc.width=gc.height=0;body+=P(IMG(await addMedia(gb,'jpeg'),gw2,gh2),{align:'center',after:160});
+      body+=P(STATUSES.filter(s=>gp.some(q=>stObj(q).id===s.id)).map(s=>R('● ',{color:s.color,sz:12})+R(s.name+'      ',{sz:10,color:'#444444'})).join(''),{align:'center'})}
+    let ps=(ng||k===0)?P('',{pb:true,after:0}):P('',{before:240,after:0});
+    ps+=TBL([4100,5538],[[P(IMG(await addMedia(zb,'jpeg'),7,5.25),{after:0}),right]]);
+    if(!ens.length)ps+=P(R('Aucune photo',{sz:9,color:'#888888'}),{before:120});
     for(const en of ens){
-      body+=P(R((en.date?'Le '+fr(en.date):'Sans date')+(en.photos.length>1?'  ·  '+en.photos.length+' photos':''),{b:true,sz:10})+(en.comment?R('   '+en.comment,{sz:10,color:'#444444'}):''),{keep:!!en.photos.length,before:200,after:80});
+      ps+=P(R((en.date?'Le '+fr(en.date):'Sans date')+(en.photos.length>1?'  ·  '+en.photos.length+' photos':''),{b:true,sz:10})+(en.comment?R('   '+en.comment,{sz:10,color:'#444444'}):''),{keep:!!en.photos.length,before:200,after:80});
       const cells=[];for(const b of en.photos){const im=await loadImg(b);const[w,hh]=fit(im.naturalWidth,im.naturalHeight,iw,ihh);cells.push(P(IMG(await addMedia(b,'jpeg'),w,hh),{after:80}))}
-      if(cells.length){const rows=[];for(let i=0;i<cells.length;i+=2)rows.push([cells[i],cells[i+1]||'']);body+=TBL([CW,CW],rows)}}
+      if(cells.length){const rows=[];for(let i=0;i<cells.length;i+=2)rows.push([cells[i],cells[i+1]||'']);ps+=TBL([CW,CW],rows)}}
+    ps=ps.replace(/<w:keepNext\/>/g,'').replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>');const li=ps.lastIndexOf('<w:pPr><w:keepNext/>');ps=ps.slice(0,li)+'<w:pPr>'+ps.slice(li+20);body+=ps;
     pr.set(.2+.7*(k+1)/list.length,'Point '+(k+1)+' sur '+list.length)}
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
   const XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
