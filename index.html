@@ -232,19 +232,24 @@ async function importPlan(file,name){
       if(!ok)return;pageNo=Math.min(doc.numPages,Math.max(1,parseInt(inp.value,10)||1));pr=progress('Preparando el plano')}
     pr.set(.3,'Dibujando la página…');
     const page=await doc.getPage(pageNo);const v=page.getViewport({scale:1});
-    let sc=Math.min(4200/Math.max(v.width,v.height),8);sc=Math.min(sc,Math.sqrt(15e6/(v.width*v.height)));
-    const vp=page.getViewport({scale:sc});canvas=mk(Math.floor(vp.width),Math.floor(vp.height));
-    const x=canvas.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,canvas.width,canvas.height);
-    await page.render({canvas,canvasContext:x,viewport:vp}).promise;try{doc.cleanup()}catch(_){}
+    let err=null;
+    for(const lim of [6e6,3.5e6,2e6,1e6]){
+      try{let sc=Math.min(3200/Math.max(v.width,v.height),Math.sqrt(lim/(v.width*v.height)));
+        const vp=page.getViewport({scale:sc});canvas=mk(Math.floor(vp.width),Math.floor(vp.height));
+        const x=canvas.getContext('2d');if(!x)throw new Error('ctx');x.fillStyle='#fff';x.fillRect(0,0,canvas.width,canvas.height);
+        await page.render({canvas,canvasContext:x,viewport:vp}).promise;err=null;break}
+      catch(e){err=e;if(canvas){canvas.width=canvas.height=0}canvas=null;pr.set(.4,'Plano muy pesado, probando con menos resolución…')}}
+    try{page.cleanup();doc.cleanup()}catch(_){}
+    if(!canvas)throw err||new Error('render');
   }else{
-    const i=await loadImg(file);let k=Math.min(1,Math.sqrt(15e6/(i.naturalWidth*i.naturalHeight)));
+    const i=await loadImg(file);let k=Math.min(1,3200/Math.max(i.naturalWidth,i.naturalHeight),Math.sqrt(6e6/(i.naturalWidth*i.naturalHeight)));
     canvas=mk(Math.round(i.naturalWidth*k),Math.round(i.naturalHeight*k));const x=canvas.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,canvas.width,canvas.height);x.drawImage(i,0,0,canvas.width,canvas.height);
   }
   pr.set(.75,'Guardando…');
   const plan=await canvasBlob(canvas,.9);
   const tk=400/Math.max(canvas.width,canvas.height);const t=mk(Math.round(canvas.width*tk),Math.round(canvas.height*tk));t.getContext('2d').drawImage(canvas,0,0,t.width,t.height);
   const rec={id:uid(),name:name||'Plano',plan,thumb:await canvasBlob(t,.8),w:canvas.width,h:canvas.height,created:Date.now(),updated:Date.now()};
-  await S.put('plans',rec);pr.close();await openPlan(rec.id);
+  canvas.width=canvas.height=0;await S.put('plans',rec);pr.close();await openPlan(rec.id);
 }
 
 /* ---------- vista del plano ---------- */
