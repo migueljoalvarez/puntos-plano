@@ -212,7 +212,7 @@ label{font-size:14px;color:var(--mute);display:grid;gap:6px}
 
 <script>
 {
-const VERSION='7';
+const VERSION='8';
 const FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
 const OPEN='#e0442a',CLOSED='#1f9a57';
 const $=s=>document.querySelector(s);
@@ -603,7 +603,7 @@ async function buildPdf(list,o,logos,dateStr,pr){
     sx.fillStyle='#666';sx.font='22px '+FONT;sx.textAlign='left';sx.fillText(wrap(sx,o.title,SW-2*m-220,1)[0]||'',m,HT);sx.textAlign='right';sx.fillText(dateStr,SW-m,HT);
     sx.strokeStyle='#dcdcd5';sx.lineWidth=2;sx.beginPath();sx.moveTo(m,HT+18);sx.lineTo(SW-m,HT+18);sx.stroke();
     sx.textAlign='center';sx.fillStyle='#111';sx.font='700 56px '+FONT;sx.fillText(groupTitle(g),SW/2,HT+130);
-    sx.font='26px '+FONT;sx.fillStyle='#666';sx.fillText(gp.length+' point'+(gp.length>1?'s':'')+' : '+gp.map(q=>q.n).join(', '),SW/2,HT+180);
+    sx.font='26px '+FONT;sx.fillStyle='#666';sx.fillText(gp.length+' point'+(gp.length>1?'s':''),SW/2,HT+180);
     const top=HT+230,bot=SH-210,aw=SW-2*m,ah=bot-top,W=planImg.naturalWidth,H=planImg.naturalHeight,sc=Math.min(aw/W,ah/H),ox=m+(aw-W*sc)/2,oy=top+(ah-H*sc)/2;
     sx.drawImage(planImg,ox,oy,W*sc,H*sc);sx.strokeStyle='#cfcfc8';sx.lineWidth=2;sx.strokeRect(ox,oy,W*sc,H*sc);for(const q of gp)pin(sx,ox+q.x*W*sc,oy+q.y*H*sc,q.n,20,stColor(q));
     legend(sx,SW/2,bot+50,24,gp);pages.push(await toPage(S,cs.land));await newPage()};
@@ -664,7 +664,7 @@ async function buildDocx(list,o,client,dateStr,pr){
     const zc=zoomCanvas(p,list,700,525);const zb=await canvasBlob(zc,.88);zc.width=zc.height=0;
     const right=P(R(String(p.n)+'   ',{b:true,sz:14,color:stColor(p)})+R(p.name||'Sans nom',{b:true,sz:14}),{after:120})+infoParts(p).map(([a,b,col])=>P(R(a,{sz:10,color:'#777777'})+R(b,{b:true,sz:10,color:col}),{after:60})).join('');
     const ng=newGroup(o,list,k);
-    if(ng){const g=groupOf(p),gp=list.filter(q=>groupOf(q)===g);body+=P(R(groupTitle(g),{b:true,sz:26}),{pb:true,align:'center',before:600,after:120})+P(R(gp.length+' point'+(gp.length>1?'s':'')+' : '+gp.map(q=>q.n).join(', '),{sz:12,color:'#666666'}),{align:'center',after:360});
+    if(ng){const g=groupOf(p),gp=list.filter(q=>groupOf(q)===g);body+=P(R(groupTitle(g),{b:true,sz:26}),{pb:true,align:'center',before:600,after:120})+P(R(gp.length+' point'+(gp.length>1?'s':''),{sz:12,color:'#666666'}),{align:'center',after:360});
       const gc=planWithPins(gp,2000);const[gw2,gh2]=fit(gc.width,gc.height,17,17);const gb=await canvasBlob(gc,.88);gc.width=gc.height=0;body+=P(IMG(await addMedia(gb,'jpeg'),gw2,gh2),{align:'center',after:160});
       body+=P(STATUSES.filter(s=>gp.some(q=>stObj(q).id===s.id)).map(s=>R('● ',{color:s.color,sz:12})+R(s.name+'      ',{sz:10,color:'#444444'})).join(''),{align:'center'})}
     let ps=(ng||k===0)?P('',{pb:true,after:0}):P('',{before:240,after:0});
